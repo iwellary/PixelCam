@@ -1,0 +1,57 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">PixelCam</string>
+    <string name="subtitle">Видео между телефонами по локальной сети</string>
+    <string name="mode_camera">Это камера</string>
+    <string name="mode_monitor">Смотреть камеру</string>
+    <string name="settings">Настройки</string>
+    <string name="your_address">Адрес в локальной сети: %1$s</string>
+    <string name="no_network">Нет локальной сети. Подключитесь к Wi-Fi.</string>
+
+    <string name="camera_info">Адрес: %1$s\nPIN: %2$s</string>
+    <string name="viewers">Зрителей: %1$d</string>
+    <string name="server_failed">Не удалось запустить сервер</string>
+    <string name="camera_failed">Камера недоступна. Выйдите и откройте этот экран снова.</string>
+    <string name="grant_camera">Разрешить доступ к камере</string>
+    <string name="switch_camera">Сменить камеру</string>
+    <string name="dim_screen">Затемнить</string>
+    <string name="dim_hint">Трансляция идёт. Коснитесь, чтобы включить экран.</string>
+
+    <string name="found_cameras">Камеры в сети</string>
+    <string name="searching">Поиск камер… Откройте режим камеры на другом телефоне.</string>
+    <string name="search_again">Искать снова</string>
+    <string name="address_hint">IP-адрес, например 192.168.1.5:8765</string>
+    <string name="pin_hint">PIN с экрана камеры</string>
+    <string name="connect">Подключиться</string>
+    <string name="bad_address">Введите IP-адрес вида 192.168.1.5 или 192.168.1.5:8765</string>
+    <string name="enter_pin">PIN состоит из 6 цифр</string>
+
+    <string name="connecting">Подключение…</string>
+    <string name="viewer_status">%1$s · заряд %2$s</string>
+    <string name="torch_on">Фонарик</string>
+    <string name="torch_off">Выкл. свет</string>
+    <string name="snapshot">Снимок</string>
+    <string name="zoom">Зум</string>
+    <string name="snapshot_saved">Снимок сохранён в Pictures/PixelCam</string>
+    <string name="snapshot_failed">Не удалось сохранить снимок</string>
+    <string name="error_not_local">Этот адрес не из вашей локальной сети</string>
+    <string name="error_network">Нет связи с камерой. Повторяю…</string>
+    <string name="error_bad_pin">Неверный PIN</string>
+    <string name="error_locked">Слишком много неверных PIN. Подождите минуту.</string>
+    <string name="error_busy">У камеры уже максимум зрителей. Повторяю…</string>
+    <string name="error_incompatible">Несовместимая версия PixelCam</string>
+
+    <string name="camera_name">Название камеры</string>
+    <string name="pin">PIN (6 цифр)</string>
+    <string name="new_pin">Новый PIN</string>
+    <string name="port">Порт (1024–65535)</string>
+    <string name="resolution">Разрешение</string>
+    <string name="fps">Кадров в секунду</string>
+    <string name="quality">Качество JPEG: %1$d</string>
+    <string name="keep_screen_on">Не гасить экран в режиме камеры</string>
+    <string name="start_with_front">Начинать с фронтальной камеры</string>
+    <string name="save">Сохранить</string>
+    <string name="saved">Настройки сохранены</string>
+    <string name="error_name">Введите название</string>
+    <string name="error_port">Порт от 1024 до 65535</string>
+</resources>
