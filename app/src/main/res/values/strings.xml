@@ -9,7 +9,8 @@
     <string name="no_network">Нет локальной сети. Подключитесь к Wi-Fi.</string>
 
     <string name="camera_info">Адрес: %1$s\nPIN: %2$s</string>
-    <string name="viewers">Зрителей: %1$d</string>
+    <string name="viewers">Зрителей в приложении: %1$d</string>
+    <string name="browser_address">iPhone или браузер: %1$s</string>
     <string name="server_failed">Не удалось запустить сервер</string>
     <string name="camera_failed">Камера недоступна. Выйдите и откройте этот экран снова.</string>
     <string name="grant_camera">Разрешить доступ к камере</string>

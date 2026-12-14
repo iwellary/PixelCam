@@ -27,6 +27,7 @@ import com.pixelcam.app.net.Command
 import com.pixelcam.app.net.Frame
 import com.pixelcam.app.net.LanUtils
 import com.pixelcam.app.net.StreamServer
+import com.pixelcam.app.net.WebServer
 import com.pixelcam.app.ui.AutoFitSurfaceView
 import java.io.IOException
 
@@ -47,6 +48,8 @@ class CameraActivity : Activity(), SurfaceHolder.Callback, CameraController.List
 
     private var camera: CameraController? = null
     @Volatile private var server: StreamServer? = null
+    @Volatile private var web: WebServer? = null
+    private var webPort = 0
     private var surfaceSize: Size? = null
     private var targetSize: Size? = null
     private var front = false
@@ -117,6 +120,8 @@ class CameraActivity : Activity(), SurfaceHolder.Callback, CameraController.List
         advertiser.stop()
         server?.stop()
         server = null
+        web?.stop()
+        web = null
         camera?.release()
         camera = null
         super.onStop()
@@ -132,8 +137,20 @@ class CameraActivity : Activity(), SurfaceHolder.Callback, CameraController.List
         } catch (e: IOException) {
             serverPort = 0
         }
+        startWebServer()
         updateViewers(0)
         updateInfo()
+    }
+
+    private fun startWebServer() {
+        val page = assets.open("viewer.html").bufferedReader().use { it.readText() }
+        val newServer = WebServer(WebServer.DEFAULT_PORT, prefs.pin, page, ::onCommand)
+        try {
+            webPort = newServer.start()
+            web = newServer
+        } catch (e: IOException) {
+            webPort = 0
+        }
     }
 
     private fun updateInfo() {
@@ -147,6 +164,10 @@ class CameraActivity : Activity(), SurfaceHolder.Callback, CameraController.List
                 addresses.joinToString("\n") { "${it.address.hostAddress}:$serverPort" },
                 prefs.pin,
             )
+        }
+        if (webPort != 0 && !cameraFailed && addresses.isNotEmpty()) {
+            val url = "http://${addresses.first().address.hostAddress}:$webPort"
+            infoText.append("\n" + getString(R.string.browser_address, url))
         }
     }
 
@@ -215,10 +236,11 @@ class CameraActivity : Activity(), SurfaceHolder.Callback, CameraController.List
         }
     }
 
-    override fun wantsFrames(): Boolean = (server?.viewerCount ?: 0) > 0
+    override fun wantsFrames(): Boolean = (server?.viewerCount ?: 0) > 0 || web?.active == true
 
     override fun onFrame(frame: Frame) {
         server?.publishFrame(frame)
+        web?.publishFrame(frame)
     }
 
     override fun onStateChanged() {
@@ -242,7 +264,7 @@ class CameraActivity : Activity(), SurfaceHolder.Callback, CameraController.List
         val controller = camera ?: return
         val battery = (getSystemService(Context.BATTERY_SERVICE) as BatteryManager)
             .getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY)
-        server?.publishStatus(
+        val status =
             CameraStatus(
                 torchAvailable = controller.torchAvailable,
                 torchOn = controller.torchOn,
@@ -251,8 +273,9 @@ class CameraActivity : Activity(), SurfaceHolder.Callback, CameraController.List
                 zoomPercent = controller.zoomPercent,
                 maxZoomPercent = controller.maxZoomPercent,
                 batteryPercent = battery,
-            ),
-        )
+            )
+        server?.publishStatus(status)
+        web?.publishStatus(status)
     }
 
     // --- Сеть ---

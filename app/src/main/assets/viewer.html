@@ -1,0 +1,133 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>PixelCam</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; background: #000; color: #fff; font: 17px -apple-system, sans-serif; height: 100dvh; }
+  [hidden] { display: none !important; }
+  #login { display: flex; flex-direction: column; gap: 12px; max-width: 320px; margin: 0 auto; padding: 48px 16px; }
+  input, button { font: inherit; border-radius: 10px; border: 0; padding: 12px; }
+  button { background: #4fc3f7; color: #000; }
+  button:disabled { opacity: .35; }
+  #view { display: flex; flex-direction: column; height: 100%; padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); }
+  #info { text-align: center; padding: 8px; }
+  #screen { flex: 1; min-height: 0; width: 100%; object-fit: contain; }
+  .row { display: flex; gap: 8px; padding: 8px 12px; align-items: center; }
+  .row > button, .row > input { flex: 1; }
+  #shot { position: fixed; inset: 0; background: #000; display: flex; flex-direction: column; padding: 48px 12px; gap: 12px; text-align: center; }
+  #shot img { flex: 1; min-height: 0; object-fit: contain; width: 100%; }
+</style>
+</head>
+<body>
+<form id="login">
+  <h1>PixelCam</h1>
+  <input id="pin" inputmode="numeric" maxlength="6" placeholder="PIN с экрана камеры" autocomplete="off">
+  <button>Подключиться</button>
+  <div id="error"></div>
+</form>
+<div id="view" hidden>
+  <div id="info">Подключение…</div>
+  <canvas id="screen"></canvas>
+  <div class="row">Зум <input id="zoom" type="range" min="100" max="100" value="100"></div>
+  <div class="row">
+    <button id="torch">Фонарик</button>
+    <button id="flip">Сменить камеру</button>
+    <button id="snap">Снимок</button>
+  </div>
+</div>
+<div id="shot" hidden>
+  <div>Удерживайте фото и выберите «Сохранить в Фото»</div>
+  <img id="photo" alt="Снимок">
+  <button id="closeShot">Закрыть</button>
+</div>
+<script>
+const $ = id => document.getElementById(id);
+const canvas = $('screen'), ctx = canvas.getContext('2d');
+let running = false, torchOn = false, seq = 0, zooming = false;
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+const command = q => fetch('/command?' + q, { method: 'POST' }).catch(() => {});
+
+function show(logged) {
+  $('view').hidden = !logged;
+  $('login').hidden = logged;
+  running = logged;
+}
+
+function draw(img, rotation) {
+  const turned = rotation % 180 !== 0;
+  const w = turned ? img.height : img.width, h = turned ? img.width : img.height;
+  if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
+  ctx.save();
+  ctx.translate(w / 2, h / 2);
+  ctx.rotate(rotation * Math.PI / 180);
+  ctx.drawImage(img, -img.width / 2, -img.height / 2);
+  ctx.restore();
+}
+
+function decode(blob) {
+  return new Promise((resolve, reject) => {
+    const url = URL.createObjectURL(blob), img = new Image();
+    img.onload = () => { URL.revokeObjectURL(url); resolve(img); };
+    img.onerror = () => { URL.revokeObjectURL(url); reject(); };
+    img.src = url;
+  });
+}
+
+async function frames() {
+  while (running) {
+    try {
+      const r = await fetch('/frame?after=' + seq, { signal: AbortSignal.timeout(8000) });
+      if (r.status === 401) return show(false);
+      if (r.status === 200) {
+        seq = r.headers.get('X-Seq');
+        draw(await decode(await r.blob()), Number(r.headers.get('X-Rotation')));
+      }
+    } catch (e) {
+      $('info').textContent = 'Нет связи с камерой. Повторяю…';
+      await sleep(1500);
+    }
+  }
+}
+
+async function status() {
+  while (running) {
+    try {
+      const r = await fetch('/status', { signal: AbortSignal.timeout(5000) });
+      if (r.status === 401) return show(false);
+      const s = await r.json();
+      torchOn = s.torchOn;
+      $('info').textContent = 'Камера подключена · заряд ' + (s.battery >= 0 ? s.battery + '%' : '?');
+      $('torch').disabled = !s.torchAvailable;
+      $('torch').textContent = torchOn ? 'Выкл. свет' : 'Фонарик';
+      $('flip').disabled = !s.canSwitch;
+      $('zoom').max = s.maxZoom;
+      if (!zooming) $('zoom').value = s.zoom;
+    } catch (e) {}
+    await sleep(1500);
+  }
+}
+
+function start() { show(true); frames(); status(); }
+
+$('login').onsubmit = async e => {
+  e.preventDefault();
+  try {
+    const r = await fetch('/login', { method: 'POST', body: 'pin=' + encodeURIComponent($('pin').value) });
+    if (r.ok) { $('error').textContent = ''; start(); }
+    else $('error').textContent = r.status === 429 ? 'Слишком много попыток. Подождите минуту.' : 'Неверный PIN';
+  } catch (err) {
+    $('error').textContent = 'Нет связи с камерой';
+  }
+};
+$('torch').onclick = () => command('torch=' + (torchOn ? 0 : 1));
+$('flip').onclick = () => command('switch=1');
+$('zoom').oninput = () => { zooming = true; };
+$('zoom').onchange = () => { command('zoom=' + $('zoom').value); zooming = false; };
+$('snap').onclick = () => { $('photo').src = canvas.toDataURL('image/jpeg', .95); $('shot').hidden = false; };
+$('closeShot').onclick = () => { $('shot').hidden = true; };
+</script>
+</body>
+</html>

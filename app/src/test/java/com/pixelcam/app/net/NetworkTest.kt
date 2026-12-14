@@ -102,6 +102,41 @@ class NetworkTest {
     }
 
     @Test
+    fun servesBrowserViewerOnlyAfterPin() {
+        val commands = LinkedBlockingQueue<Command>()
+        val web = WebServer(0, "123456", "<html></html>", { commands.add(it) })
+        val base = "http://127.0.0.1:${web.start()}"
+        fun open(path: String, method: String = "GET", cookie: String? = null, body: String? = null) =
+            (java.net.URL(base + path).openConnection() as java.net.HttpURLConnection).apply {
+                requestMethod = method
+                cookie?.let { setRequestProperty("Cookie", it) }
+                body?.let {
+                    doOutput = true
+                    outputStream.use { out -> out.write(it.toByteArray()) }
+                }
+            }
+        try {
+            assertEquals(200, open("/").responseCode)
+            assertEquals(401, open("/frame").responseCode)
+            assertEquals(401, open("/login", "POST", body = "pin=000000").responseCode)
+            val login = open("/login", "POST", body = "pin=123456")
+            assertEquals(204, login.responseCode)
+            val cookie = login.getHeaderField("Set-Cookie").substringBefore(';')
+
+            web.publishFrame(Frame(byteArrayOf(1, 2, 3), 90))
+            val frame = open("/frame?after=0", cookie = cookie)
+            assertEquals("90", frame.getHeaderField("X-Rotation"))
+            assertArrayEquals(byteArrayOf(1, 2, 3), frame.inputStream.readBytes())
+            assertTrue(web.active)
+
+            assertEquals(204, open("/command?torch=1", "POST", cookie, "").responseCode)
+            assertEquals(Command.Torch(true), commands.next())
+        } finally {
+            web.stop()
+        }
+    }
+
+    @Test
     fun refusesPeerOutsideLan() {
         val events = ClientEvents()
         StreamClient(InetAddress.getByAddress(byteArrayOf(8, 8, 8, 8)), 80, "1", events).start()
